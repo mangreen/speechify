@@ -1,0 +1,52 @@
+name: Run unit tests
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+        branches: [main]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+    pull-requests: read
+    issues: write
+    checks: write
+
+jobs:
+    run-unit-tests:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Check out Git repository
+              uses: actions/checkout@v4
+
+            - name: Set up GoLang
+              uses: actions/setup-go@v4
+              with:
+                  go-version: "1.23.3"
+
+            - name: Install dependencies
+              run: make install
+
+            - name: Install go-junit-report (for prod purposes)
+              run: go install github.com/jstemmer/go-junit-report/v2@latest
+
+            - name: Run unit tests (LRU)
+              run: go test -v 2>&1 ./src/lru/... | go-junit-report -subtest-mode exclude-parents > speechify.LRUCacheProviderTest.xml
+
+            - name: Run unit tests (SSML)
+              run: go test -v 2>&1 ./src/ssml/... | go-junit-report -subtest-mode exclude-parents > speechify.SSMLTest.xml
+
+            - name: Report test results (LRU)
+              uses: mikepenz/action-junit-report@v4
+              if: success() || failure()
+              with:
+                  report_paths: "**/speechify.LRUCacheProviderTest.xml"
+                  check_name: "LRU Cache Test Report"
+
+            - name: Report test results (SSML)
+              uses: mikepenz/action-junit-report@v4
+              if: success() || failure()
+              with:
+                  report_paths: "**/speechify.SSMLTest.xml"
+                  check_name: "SSML Test Report"
